@@ -3,6 +3,8 @@
 #include "list.h"
 #include "error.h"
 
+//TOGO check if dubl
+
 #define POISON_VALUE 0x6767676767
 
 #define ALLOCATION_CHECK(data_pointer)              \
