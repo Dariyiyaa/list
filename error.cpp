@@ -22,8 +22,12 @@ void ReturnValueCheck(struct errorReturn* ret_val)
             fprintf(stderr, "Failed to allocate memory at line %d, in file %s\n", ret_val -> line, ret_val -> file_name);
             break;
         
-        case CapacityIsSmallerThanSize:
-            fprintf(stderr, "The Capacity is smaller than the Size at line %d, in file %s\n", ret_val -> line, ret_val -> file_name);
+        case TheValueOfCapacityIsTooSmall:
+            fprintf(stderr, "The Capacity was too small to create a list at line %d, in file %s\n", ret_val -> line, ret_val -> file_name);
+            break;
+
+        case TheValueOfCapacityIsTooLarge:
+            fprintf(stderr, "The Capacity was too large to create a list at line %d, in file %s\n", ret_val -> line, ret_val -> file_name);
             break;
 
         case NoElementsLeft:
@@ -45,19 +49,27 @@ void ReturnValueCheck(struct errorReturn* ret_val)
         case NullFilePointer:
             fprintf(stderr, "Failed to make a pointer at File at line %d, in file %s\n", ret_val -> line, ret_val -> file_name);
             break;
-
-        case LableOverflow:
-            fprintf(stderr, "Lable Table has been overflowed at lilne %d, in file %s\n", ret_val -> line, ret_val -> file_name);
-            break;
-        
-        case LableHasntMatched:
-            fprintf(stderr, "Wrong input of lable at lilne %d in file %s\n", ret_val -> line, ret_val -> file_name);
-            break;
         
         case NullListPointer:
             fprintf(stderr, "Failed to make a pointer at List at line %d, in file %s", ret_val -> line, ret_val -> file_name);
             break;
         
+        case NullIndex:
+            fprintf(stderr, "Failed to insert because of the null index value at line %d, in file %s", ret_val -> line, ret_val -> file_name);
+            break;
+
+        case TheIndexIsOutOfList:
+            fprintf(stderr, "The value of index is out of List size at line %d, in file %s", ret_val -> line, ret_val -> file_name);
+            break;
+
+        case ListOverFlow:
+            fprintf(stderr, "The List is full at line %d, in file %s", ret_val -> line, ret_val -> file_name);
+            break;
+            
+        case TheValueIsNotInTheList:
+            fprintf(stderr, "Failed to find the value in the list at line %d, in file %s", ret_val -> line, ret_val -> file_name);
+            break;
+
         default:
             break;
     }

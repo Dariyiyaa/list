@@ -1,17 +1,17 @@
 #include <stdio.h>
 #include <stdlib.h>
+#include <limits.h>
 #include "list.h"
 #include "error.h"
 
-//TOGO check if dubl
 
-#define POISON_VALUE 0x6767676767
+#define POISON_VALUE INT_MIN
 
-#define ALLOCATION_CHECK(data_pointer)              \
-    if(data_pointer == NULL)                        \
-    {                                               \       
-        CREATE_RETURNING_VALUE(CantAllocateMemory)  \
-    }                                               \
+#define ALLOCATION_CHECK(data_pointer)                  \
+    if(data_pointer == NULL)                            \
+    {                                                   \      
+        CREATE_RETURNING_VALUE(CantAllocateMemory)      \
+    }                                                   \
 \
 
 #define LIST_POINTERS_CHECK()                                                       \
@@ -21,133 +21,361 @@
     }                                                                               \
 \
 
-errorReturn ListInit(struct List* list, int InitSize)
+
+errorReturn ListInit(struct List* list, size_t init_capacity)
 {
     if(list == NULL)
     {
         CREATE_RETURNING_VALUE(NullListPointer)
     }
 
+    if(init_capacity < 2)
+    {
+        CREATE_RETURNING_VALUE(TheValueOfCapacityIsTooSmall)
+    }
+    
+    if(init_capacity > INT_MAX)
+    {
+        CREATE_RETURNING_VALUE(TheValueOfCapacityIsTooLarge)
+    }
 
-    list -> data = (int*)calloc(InitSize, sizeof(int));
+    list -> data = (int*)calloc(init_capacity, sizeof(int));
     ALLOCATION_CHECK(list -> data)
 
-    list -> next = (int*)calloc(InitSize, sizeof(int));
+    list -> next = (int*)calloc(init_capacity, sizeof(int));
     ALLOCATION_CHECK(list -> next)
 
-    list -> prev = (int*)calloc(InitSize, sizeof(int));
+    list -> prev = (int*)calloc(init_capacity, sizeof(int));
     ALLOCATION_CHECK(list -> prev)
 
-    list -> free_indexes = (int*)calloc(InitSize, sizeof(int));
-    ALLOCATION_CHECK(list -> free_indexes)
-
-
-    for(size_t i = 0; i < InitSize; i++)
+    for(size_t i = 0; i < init_capacity - 1; i++)
     {
         list -> data[i] = POISON_VALUE;
+        list -> next[i] = (int)i+1;
     }
 
-    for(size_t i = 0; i < InitSize - 1; i++)
-    {
-        list -> free_indexes[i] = i + 1;
-    }
+    list -> next[0] = 0;
+    list -> prev[0] = 0;
 
+    list -> head = 0;
+    list -> tail = 0;
 
-    list -> head = -1;
-    list -> tail = -1;
-
-    list -> capacity = InitSize;
+    list -> capacity = init_capacity;
     list -> size = 0;
 
+    list -> free_index = 1;
+
     CREATE_RETURNING_VALUE(Success)
 }
 
 
-errorReturn PopFreeIndex(struct List* list, int* index)
+errorReturn ListPopFreeIndex(struct List* list, int* index)
 {
+    if(list == NULL)
+    {
+        CREATE_RETURNING_VALUE(NullListPointer)
+    }
+    
     LIST_POINTERS_CHECK()
 
-    *index = list -> free_indexes[0];
-    
-    for(size_t i = 0; i < list -> capacity - list -> size; i++)
+    if(list -> free_index == 0)
     {
-        list -> free_indexes[i] = list -> free_indexes[i + 1];
+        CREATE_RETURNING_VALUE(ListOverFlow);
     }
 
-    list -> free_indexes[list -> capacity - list -> size] = -1; 
-
-    //TODO changeble size?? размер свободеных индексов должен зависеть от заполненности списка
+    *index = list -> free_index;  
     
+    list -> free_index = list -> next[*index];
+
+    list -> next[*index] = 0;
+    list -> prev[*index] = 0;
+
     CREATE_RETURNING_VALUE(Success)
 }
 
-errorReturn PushFreeIndex(struct List* list, int free_index)
+
+errorReturn ListPushFreeIndex(struct List* list, int new_index)
 {
+    if(list == NULL)
+    {
+        CREATE_RETURNING_VALUE(NullListPointer)
+    }
+
     LIST_POINTERS_CHECK()
 
-    list -> free_indexes[list -> capacity - list -> size] = free_index;
+    list -> next[new_index]     = list -> free_index;
+    list -> free_index          = new_index;
+
+    list -> data[new_index]     = POISON_VALUE;
+    list -> prev[new_index]     = 0;     
 
     CREATE_RETURNING_VALUE(Success)
+}
+
+
+errorReturn ListInsertBeforeIndex(struct List* list, int before_idx, int value)
+{
+    if(list == NULL)
+    {
+        CREATE_RETURNING_VALUE(NullListPointer)
+    }
+
+    LIST_POINTERS_CHECK()
+    
+    if(before_idx <= 0)
+    {
+        CREATE_RETURNING_VALUE(NullIndex)
+    }
+
+    if(list -> data[before_idx] == POISON_VALUE)
+    {
+        CREATE_RETURNING_VALUE(TheIndexIsOutOfList)
+    }
+
+    int free_idx = 0;
+    
+	struct errorReturn ret_val_inside_func = ListPopFreeIndex(list, &free_idx);
+	if(ret_val_inside_func.error != Success)
+	{
+		CREATE_RETURNING_VALUE(ret_val_inside_func.error)
+	}
+
+	
+	list -> data[free_idx] = value;
+	list -> next[free_idx] = before_idx;
+	list -> prev[free_idx] = list -> prev[before_idx];
+
+	if(list -> prev[before_idx] == 0)
+	{
+		list -> head = free_idx;
+	}
+	else
+	{
+		list -> next[list -> prev[before_idx]] = free_idx;	
+	}
+	
+	list -> prev[before_idx] = free_idx;
+
+    list -> size++;
+
+    CREATE_RETURNING_VALUE(Success)
+}
+
+
+errorReturn ListInsertAfterIndex(struct List* list, int after_idx, int value)
+{
+    if(list == NULL)
+    {
+        CREATE_RETURNING_VALUE(NullListPointer)
+    }
+
+    LIST_POINTERS_CHECK()
+
+    if(after_idx <= 0)
+    {
+        CREATE_RETURNING_VALUE(NullIndex)
+    }
+
+	if(list ->  data[after_idx] == POISON_VALUE)
+	{
+		CREATE_RETURNING_VALUE(TheIndexIsOutOfList)
+	}
+
+	int free_idx = 0;
+
+	struct errorReturn ret_val_inside_func = ListPopFreeIndex(list, &free_idx);
+	if(ret_val_inside_func.error != Success)
+	{
+		CREATE_RETURNING_VALUE(ret_val_inside_func.error)
+	}
+
+	list -> data[free_idx] = value;
+	list -> prev[free_idx] = after_idx;
+	list -> next[free_idx] = list -> next[after_idx];
+
+	if(list -> next[after_idx] == 0)
+	{
+		list -> tail = free_idx;
+	}
+	else
+	{
+		list -> prev[list -> next[after_idx]] = free_idx;	
+	}
+	
+	list -> next[after_idx] = free_idx;
+
+    list -> size++;
+
+    CREATE_RETURNING_VALUE(Success)
+}
+
+
+errorReturn ListPushBack(struct List* list, int value)
+{
+    if(list == NULL)
+    {
+        CREATE_RETURNING_VALUE(NullListPointer)
+    }
+
+    LIST_POINTERS_CHECK()
+
+    int free_idx = 0;
+
+    struct errorReturn ret_val_inside_func = ListPopFreeIndex(list, &free_idx);
+    if(ret_val_inside_func.error != Success)
+    {
+        CREATE_RETURNING_VALUE(ret_val_inside_func.error)
+    }
+
+    list -> data[free_idx] = value;
+    list -> prev[free_idx] = list -> tail;
+
+    if(list -> prev[free_idx] != 0)
+    {
+        list -> next[list -> prev[free_idx]] = free_idx;
+    }
+
+    list -> next[free_idx] = 0;
+
+	if(list -> tail == 0)
+    {
+        list -> head = free_idx;
+    }
+	
+    list -> tail = free_idx;
+
+    list -> size++;
+
+    CREATE_RETURNING_VALUE(Success)
+}
+
+
+errorReturn ListPushFront(struct List* list, int value)
+{
+    if(list == NULL)
+    {
+        CREATE_RETURNING_VALUE(NullListPointer)
+    }
+
+    LIST_POINTERS_CHECK()
+
+    int free_idx = 0;
+
+    struct errorReturn ret_val_inside_func = ListPopFreeIndex(list, &free_idx);
+
+    if(ret_val_inside_func.error != Success)
+    {
+        CREATE_RETURNING_VALUE(ret_val_inside_func.error)
+    }
+
+    list -> data[free_idx] = value;
+	list -> next[free_idx] = list -> head;
+
+	if(list -> next[free_idx] != 0)
+	{
+		list -> prev[list -> next[free_idx]] = free_idx;
+	}
+
+	list -> prev[free_idx] = 0;
+  
+	if(list -> head == 0)
+    {
+        list -> tail = free_idx;
+    }
+	
+    list -> head = free_idx;
+
+    list -> size++; 
+
+    CREATE_RETURNING_VALUE(Success)
+
+}
+
+
+errorReturn ListRemoveByIndex(struct List* list, int idx)
+{
+    if(list == NULL)
+    {
+        CREATE_RETURNING_VALUE(NullListPointer)
+    }
+
+    LIST_POINTERS_CHECK()
+
+    if(idx == 0)
+    {
+        CREATE_RETURNING_VALUE(NullIndex)
+    }
+
+    if(idx <0 || (size_t)idx >= list -> capacity || list -> data[idx] == POISON_VALUE)
+    {
+        CREATE_RETURNING_VALUE(TheIndexIsOutOfList)
+    }
+
+    list -> data[idx] = POISON_VALUE;
+
+    if(list -> prev[idx] != 0)
+    {    
+        list -> next[list -> prev[idx]] = list -> next[idx];
+    }
+	else
+	{
+		list -> head = list -> next[idx];
+	}
+	
+	if(list -> next[idx] != 0)
+	{	
+	    list -> prev[list -> next[idx]] = list -> prev[idx];
+	}
+	else
+	{
+		list -> tail = list -> prev[idx];
+	}
+
+    list -> next[idx] = list -> free_index;
+    list -> prev[idx] = 0;
+    list -> free_index = idx;
+
+    list -> size--;
+
+    CREATE_RETURNING_VALUE(Success)
+
 } 
 
-
-
-
-errorReturn ReturnValueByNumber(struct List* list, int el_number, int* res_value)
+errorReturn ListRemoveByValue(struct List* list, int value)
 {
-    //есть ли добавленный эл с таким номером?
+    if(list == NULL)
+    {
+        CREATE_RETURNING_VALUE(NullListPointer)
+    }
 
     LIST_POINTERS_CHECK()
 
-    int el_by_number = list -> data[list -> prev[0]];
+	int idx = 0;
+	struct errorReturn ret_val_inside_func = ListFind(list, &idx, value);
+	if(ret_val_inside_func.error != Success)
+	{
+		CREATE_RETURNING_VALUE(ret_val_inside_func.error)
+	}
 
-    for(size_t i = 0; i < el_number; i++)
-    {
-        el_by_number = list -> data[list -> next[]];
-    }
-
-    *res_value = el_by_number;
+	ret_val_inside_func = ListRemoveByIndex(list, idx);
+	if(ret_val_inside_func.error != Success)
+	{
+		CREATE_RETURNING_VALUE(ret_val_inside_func.error)
+	}
 
     CREATE_RETURNING_VALUE(Success)
 }
 
-
-errorReturn GetIndexOfElement(struct List* list, int element, int* el_index)
+errorReturn ListFind(struct List* list, int* idx, int value)
 {
-    for(size_t i = 0; i < list -> size; i++)
-    {
-        if(list -> data[i] == element)
-        {
-            *el_index = i;
-            CREATE_RETURNING_VALUE(Success)
-        }
-    }
+	for(int i = list -> head; i != 0; i = list -> next[i])
+	{
+		if(list -> data[i] == value)
+		{
+			*idx = i;
+			CREATE_RETURNING_VALUE(Success)
+		}
+	}
 
-
-
+	CREATE_RETURNING_VALUE(TheValueIsNotInTheList)
 }
-
-
-errorReturn RemoveFromList(struct List* list, int el_remove)
-{
-    LIST_POINTERS_CHECK()
-
-    int index_remove = GetIndexOfElement(list, el_remove);
-
-    list -> data[index_remove] = 0;
-    list -> next[list -> prev[index_remove]] = 0;
-    list -> prev[list -> next[index_remove]] = 0;
-
-    int free_index = GetIndexOfElement(list, 0);
-    list -> free_indexes[free_index];
-
-
-
-}
-
-
-errorReturn AddBeforeElement()
-{}
-
-errorReturn AddAfterElement()
-{}

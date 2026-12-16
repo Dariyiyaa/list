@@ -6,11 +6,12 @@
 #include "stddef.h"
 
 
+
 void ReturnValueCheck(struct errorReturn* ret_val);
 
 
 #define CREATE_RETURNING_VALUE(errorCode){  \
-    struct errorReturn ret_val= {};         \
+    struct errorReturn ret_val = {};        \
     ret_val.error = errorCode;              \
     ret_val.line = __LINE__;                \
     ret_val.file_name = __FILE_NAME__;      \
@@ -23,24 +24,30 @@ enum Error
 {
     //StackErrors
 
-    Success                     =   0,
-    NullStackPointer            =   1,
-    NullDataPointer             =   2,
-    CantAllocateMemory          =   3,
-    CapacityIsSmallerThanSize   =   4, 
-    NoElementsLeft              =   5,
+    Success                         =   0,
+    NullStackPointer                =   1,
+    NullDataPointer                 =   2,
+    CantAllocateMemory              =   3,
+    TheValueOfCapacityIsTooSmall    =   4, 
+    NoElementsLeft                  =   5,
+    TheValueOfCapacityIsTooLarge    =   6,
 
 
     //FileErrors
 
-    ArgumentsHasntMatched       =   6,
-    CommandHasntMatched         =   7,
-    ValueHasntMatched           =   8,
-    NullFilePointer             =   9,
+    ArgumentsHasntMatched           =   7,
+    CommandHasntMatched             =   8,
+    ValueHasntMatched               =   9,
+    NullFilePointer                 =   10,
 
     //ListErrors
 
-    NullListPointer             =   10,
+    NullListPointer                 =   11,
+    NullIndex                       =   12,
+    TheIndexIsOutOfList             =   13,
+    ListOverFlow                    =   14,
+    TheValueIsNotInTheList          =   15,
+
 };
 
 
@@ -50,5 +57,6 @@ struct errorReturn
     int line;
     const char* file_name;
 };
+
 
 #endif
